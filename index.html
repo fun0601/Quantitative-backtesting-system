@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T02.01 趋势跟随 · 因子策略回测系统 · G01</title>
+<!-- 静态演示版标记：本目录是给 GitHub Pages 用的纯静态构建，
+     没有 Python 后端。脚本据此直接读预生成的 JSON，
+     不再去试探 /api/meta（那必然 404，控制台会留一条红字）。
+     本地跑真实后端时用的是 src/web/static/index.html，与本文件互不影响。 -->
+<meta name="g01-mode" content="static">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2334a48c'/%3E%3Ctext x='16' y='22' font-size='15' font-family='sans-serif' font-weight='700' fill='%230b0f18' text-anchor='middle'%3EG%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">G01</div>
+    <div class="brand-text">
+      <h1>因子策略回测系统</h1>
+      <p>
+        <span class="topic-code">T02 择时 / T02.01 趋势跟随</span>
+        <span class="topic-sep">·</span>
+        <span class="topic-asset">沪深300ETF（510300）多因子择时</span>
+      </p>
+    </div>
+  </div>
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-view="overview">总览</button>
+    <button class="tab" data-view="library">因子与策略</button>
+    <button class="tab" data-view="run">设置与运行</button>
+    <button class="tab" data-view="result">结果比较</button>
+    <button class="tab" data-view="inspect">过程检查</button>
+    <button class="tab" data-view="optimize">参数优化</button>
+    <button class="tab" data-view="robustness">稳健性</button>
+    <button class="tab" data-view="factors">因子分析</button>
+    <button class="tab" data-view="multi">多标的</button>
+    <button class="tab" data-view="export">结果导出</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ 总览 ============ -->
+  <section class="view active" id="view-overview">
+    <!-- 主策略切换条：首屏所有数字都来自主策略，
+         所以「现在谁是主策略」和「怎么换」必须放在最显眼的位置 -->
+    <div class="primary-bar" id="primaryBar">
+      <div class="pb-left">
+        <span class="pb-label">当前主策略</span>
+        <span class="pb-name" id="pbName">—</span>
+        <span class="pb-badge" id="pbBadge"></span>
+        <span class="pb-note" id="pbNote"></span>
+      </div>
+      <div class="pb-right">
+        <label class="pb-pick">
+          <span>切换到</span>
+          <select id="pbSelect"></select>
+        </label>
+        <button class="primary pb-go" id="pbGo">切换</button>
+      </div>
+    </div>
+
+    <div class="grid-4" id="kpiRow"></div>
+    <div id="dataFresh"></div>
+
+    <!-- 页面地图：10 个页面分别解决什么问题，点任意一项直接进入 -->
+    <div class="card" id="pageMapCard">
+      <div class="card-head">
+        <h2>系统能做什么：<span class="page-count">9</span> 个页面各管一件事</h2>
+        <span class="hint">点任意一项直接进入 · 按「上手 → 核心 → 边界」的顺序走最省力</span>
+      </div>
+      <div class="page-map" id="pageMap"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>系统概览</h2>
+        <span class="hint">数据与课题的对应关系</span>
+      </div>
+      <div class="two-col">
+        <div>
+          <table class="kv" id="metaTable"></table>
+          <button type="button" class="ghost meta-toggle" id="metaToggle">展开作业信息与字段</button>
+          <div id="metaExtraWrap" hidden>
+            <table class="kv kv-extra" id="metaExtra"></table>
+          </div>
+        </div>
+        <div>
+          <h3>本系统做了什么</h3>
+          <ul class="bullets">
+            <li><b><span class="fac-n">13</span> 个因子</b>：<span class="fac-cats">趋势 4、动量 3、波动 2、量能 2、位置 1、趋势强度 1</span><span class="fac-src">，全部核对 Qlib / TA-Lib 官方定义</span>。</li>
+            <li><b><span class="str-n">6</span> 个策略</b>：<span class="str-names">共振、双均线、MACD、布林带突破、RSI 反转、多因子打分</span><span class="str-cover">，覆盖顺势与逆势两类思路</span>。</li>
+            <li><b>真实回测</b>：<span class="uni-pool">510300</span> 前复权日线，<span id="ovYearSpan">2022—2026</span> 年，含 <span class="warn-n">60</span> 日预热，T 日出信号 / T+1 开盘成交。</li>
+            <li><b>逐笔可查</b>：每个交易日的因子值、信号、持仓、成交与决策理由都可回溯。</li>
+            <li><b>基准样本复算</b>：对给定的基准样本逐位核对，<span id="ovSampleCheck">成交份数、手续费等</span>
+              全部数值完全一致（见「结果比较」页的复算记录）。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="scope-note">
+        <b>标的范围说明</b>
+        资产池定义为 <b><span class="uni-pool">510300</span> 沪深300ETF 单只</b>，上面列出的因子、策略、回测、
+        逐笔记录全部基于这只标的。
+        系统另外取了 <span class="uni-check-n">5</span> 只不同类别的 ETF（<span class="uni-check-list">中证500 / 上证50 / 创业板 / 证券 / 黄金</span>），
+        但它们<b>不属于资产池</b>，只在「多标的」页用于跨资产稳健性检验，
+        不参与任何参数选择。详见「多标的」页顶部的说明。
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>已保存的运行记录</h2></div>
+      <div id="recentRuns" class="run-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ 因子与策略 ============ -->
+  <section class="view" id="view-library">
+    <div class="card intro-card">
+      <div class="card-head">
+        <h2>先花一分钟弄懂：因子和策略分别是什么</h2>
+        <span class="hint">这一页面向第一次接触量化的人</span>
+      </div>
+      <div class="two-col intro-cols">
+        <div class="intro-box">
+          <div class="intro-tag">因子</div>
+          <div class="intro-q">「现在是什么状况？」</div>
+          <p>因子就是<b>一个能从行情数据里算出来的数字</b>，用来回答某个具体问题。
+            比如「今天比最近 20 天的均价贵还是便宜」算出来就是一个因子。</p>
+          <p>单个因子并不告诉你该买还是该卖，它只描述现状，
+            像仪表盘上的一个读数。本系统一共算了 <span class="nFac">13</span> 个这样的读数。</p>
+        </div>
+        <div class="intro-arrow">→</div>
+        <div class="intro-box">
+          <div class="intro-tag">策略</div>
+          <div class="intro-q">「所以我该怎么做？」</div>
+          <p>策略是<b>一套明确的买卖规则</b>：把若干个因子的读数组合起来，
+            规定什么情况下买入、什么情况下卖出。</p>
+          <p>它是可执行的——给同样的数据，任何人按规则操作都会得到同样的结果。
+            本系统内置 <span class="nStrat">6</span> 套规则，覆盖顺势和逆势两种思路；你也可以在下面自己拼一套。</p>
+        </div>
+      </div>
+      <div class="concept-note" style="margin-top:14px">
+        <b>两者的关系</b>：因子是「看什么」，策略是「怎么动」。
+        同一个因子可以被不同策略使用，同一套策略也会同时看多个因子。
+        注意两者<b>不是一一对应</b>：因子列表里有一部分并未进入任何策略，只用于有效性检验，
+        具体是哪些、为什么，见下一张卡片顶部的说明。
+        下面第一块讲全部因子，第二块讲已有策略，第三块可以自己拼一套。
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>一、<span class="nFac">13</span> 个因子
+          <button class="add-btn" id="factorAdd" title="用公式新增一个因子">+ 添加因子</button>
+        </h2>
+        <span class="hint">每个因子都写了「打比方 / 怎么算 / 怎么读 / 什么时候不管用」</span>
+      </div>
+      <div id="coverNote" class="cover-note"></div>
+      <!-- 分类按钮由 JS 按实际因子生成：数量不能写死，加了因子就不准了 -->
+      <div class="filter-row" id="factorFilter"></div>
+      <div id="catNote" class="cat-note"></div>
+
+      <!-- 新增因子表单（默认收起） -->
+      <div id="factorForm" class="cf-form" hidden>
+        <div class="cf-form-head">
+          <b>新增因子</b>
+          <span class="cs-opt">只支持算术与下面这几个函数，不支持写代码</span>
+        </div>
+        <div class="cs-row">
+          <label class="cs-lab">因子名称</label>
+          <input type="text" id="cfName" placeholder="例如：短期动量差" maxlength="30">
+        </div>
+        <div class="cs-row">
+          <label class="cs-lab">类别</label>
+          <select id="cfCategory" class="cf-cat"></select>
+        </div>
+        <div class="cs-row">
+          <label class="cs-lab">公式</label>
+          <input type="text" id="cfFormula" placeholder="例如：close / SMA(close, 20)"
+                 spellcheck="false">
+        </div>
+        <div class="cf-help">
+          <div class="cf-help-row">
+            <span class="cf-help-k">字段</span>
+            <span id="cfFields" class="cf-help-v"></span>
+          </div>
+          <div class="cf-help-row">
+            <span class="cf-help-k">函数</span>
+            <span id="cfFuncs" class="cf-help-v"></span>
+          </div>
+          <div class="cf-help-row">
+            <span class="cf-help-k">示例</span>
+            <span class="cf-help-v" id="cfExamples"></span>
+          </div>
+        </div>
+        <div class="cs-actions">
+          <button class="primary" id="cfPreview">试算</button>
+          <button class="primary" id="cfSave">保存因子</button>
+          <button class="ghost" id="cfCancel">取消</button>
+          <span id="cfStatus" class="hint"></span>
+        </div>
+        <div id="cfPreviewBox"></div>
+      </div>
+
+      <div id="factorList" class="factor-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>二、<span id="stratCount">6</span> 个策略
+          <button class="add-btn" id="strategyAdd" title="拼一套新策略">+ 添加策略</button>
+        </h2>
+        <span class="hint">每套规则都写了「思路 / 为什么这样设计 / 打比方 / 代价」</span>
+      </div>
+      <div id="strategyList" class="strategy-list"></div>
+    </div>
+
+    <!-- 自定义策略：用因子拼出新规则，不写代码 -->
+    <div class="card" id="customCard">
+      <div class="card-head">
+        <h2>三、自己拼一套策略</h2>
+        <span class="hint">选因子、设阈值、定组合方式，存下来就能直接回测</span>
+      </div>
+      <div class="concept-note">
+        规则只有一种形式：<b>若干个「因子 + 比较 + 阈值」条件</b>，
+        入场时要求<b>全部满足</b>或<b>任一满足</b>；出场同理。
+        出场不填时自动取入场条件的反向——这就是「入场严、出场宽」的默认形态，
+        也是内置趋势策略的思路。
+      </div>
+
+      <div class="cs-form">
+        <div class="cs-row">
+          <label class="cs-lab">策略名称</label>
+          <input type="text" id="csName" placeholder="例如：均线+ADX 双确认" maxlength="40">
+        </div>
+        <div class="cs-row">
+          <label class="cs-lab">一句话说明<span class="cs-opt">可选</span></label>
+          <input type="text" id="csDesc" placeholder="这套规则想抓什么样的行情" maxlength="120">
+        </div>
+
+        <div class="cs-group">
+          <div class="cs-group-head">
+            <b>入场条件</b>
+            <span class="cs-opt">持仓为空时判断，满足则买入</span>
+            <select id="csEntryLogic" class="cs-logic">
+              <option value="all">全部满足才入场</option>
+              <option value="any">任一满足就入场</option>
+            </select>
+          </div>
+          <div id="csEntry"></div>
+          <button class="ghost cs-add" data-side="entry">+ 加一条入场条件</button>
+        </div>
+
+        <div class="cs-group">
+          <div class="cs-group-head">
+            <b>出场条件</b>
+            <span class="cs-opt">留空则自动取入场条件的反向</span>
+            <select id="csExitLogic" class="cs-logic">
+              <option value="any">任一满足就离场</option>
+              <option value="all">全部满足才离场</option>
+            </select>
+          </div>
+          <div id="csExit"></div>
+          <button class="ghost cs-add" data-side="exit">+ 加一条出场条件</button>
+        </div>
+
+        <div class="cs-actions">
+          <button class="primary" id="csPreview">试算最近 6 天</button>
+          <button class="primary" id="csSave">保存策略</button>
+          <button class="ghost" id="csReset">清空重填</button>
+          <span id="csStatus" class="hint"></span>
+        </div>
+        <div id="csRuleText" class="cs-rule"></div>
+        <div id="csPreviewBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 设置与运行 ============ -->
+  <section class="view" id="view-run">
+    <div class="card">
+      <div class="card-head"><h2>回测设置</h2></div>
+      <form id="runForm" class="form">
+        <div class="form-row">
+          <label>策略
+            <select name="strategy_id" id="strategySelect"></select>
+          </label>
+          <label>起始日期
+            <input type="date" name="start" value="2022-01-01">
+          </label>
+          <label>结束日期
+            <input type="date" name="end" value="">
+          </label>
+        </div>
+        <div class="date-hint" id="runDateHint"></div>
+        <div class="form-row">
+          <label>初始资金（元）
+            <input type="number" name="initial_cash" value="100000" step="1000"
+                   min="1" max="10000000000" required>
+          </label>
+          <label>佣金费率
+            <input type="number" name="commission_rate" value="0.0003" step="0.0001"
+                   min="0" max="0.1" required>
+          </label>
+          <label>最低佣金（元）
+            <input type="number" name="minimum_commission" value="5" step="1"
+                   min="0" required>
+          </label>
+          <label>滑点率
+            <input type="number" name="slippage_rate" value="0.0005" step="0.0001"
+                   min="0" max="0.1" required>
+          </label>
+        </div>
+        <div class="form-row" id="paramRow"></div>
+        <div class="actions">
+          <button type="submit" class="primary" id="runBtn">开始回测</button>
+          <span class="hint" id="runHint"></span>
+        </div>
+      </form>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <div class="progress-text" id="progressText"></div>
+      </div>
+      <div class="run-result" id="runResult"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>一次回测到底做了什么</h2>
+        <span class="hint">点击「开始回测」后按这个顺序执行</span>
+      </div>
+      <div class="flow-steps">
+        <div class="flow-step">
+          <div class="fs-num">1</div>
+          <div class="fs-body">
+            <div class="fs-title">加载数据并预热</div>
+            <div class="fs-desc">读取前复权日线，向前多取 <span class="warm-n">60</span> 个交易日用于计算因子，
+              评价区间从你设定的起始日开始，预热期不计入净值。</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="fs-num">2</div>
+          <div class="fs-body">
+            <div class="fs-title">逐日计算因子</div>
+            <div class="fs-desc"><span class="fac-n2">13</span> 个因子按官方定义逐日计算。历史数据不足窗口的交易日
+              因子值为空，此时不产生任何交易信号。</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="fs-num">3</div>
+          <div class="fs-body">
+            <div class="fs-title">收盘后决策</div>
+            <div class="fs-desc">T 日 <span class="sig-time">15:05</span> 用当日收盘价算出的因子判断目标仓位。
+              只记录信号，不在当日成交，避免用到未来的价格。</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="fs-num">4</div>
+          <div class="fs-body">
+            <div class="fs-title">次日开盘成交</div>
+            <div class="fs-desc">T+1 日 <span class="fill-time">09:30</span> 按开盘价执行，买入加上滑点、卖出减去滑点。
+              手续费按<span class="comm-text">万分之三</span>计，不足 <span class="min-comm">5</span> 元按 <span class="min-comm">5</span> 元收。买入取可负担的最大整数份。</div>
+          </div>
+        </div>
+        <div class="flow-step">
+          <div class="fs-num">5</div>
+          <div class="fs-body">
+            <div class="fs-title">逐日结算并输出</div>
+            <div class="fs-desc">每日按收盘价重估持仓、计算净值与回撤，
+              最后汇总指标并写出 <span class="out-files">7</span> 个文件，可在「结果比较」与「结果导出」查看。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 结果比较 ============ -->
+  <section class="view" id="view-result">
+    <div class="run-picker">
+      <label>选择运行
+        <select id="runSelect"></select>
+      </label>
+      <button class="ghost" id="refreshResult">刷新</button>
+    </div>
+    <div class="grid-4" id="resultKpi"></div>
+    <div class="card">
+      <div class="card-head">
+        <h2>净值曲线</h2>
+        <span class="hint">滚轮缩放 · 拖拽平移 · 双击复位 · 悬停查看数值</span>
+      </div>
+      <div id="navChart" class="chart-box"></div>
+      <div class="chart-toolbar">
+        <button class="chip" id="navReset">复位视图</button>
+        <button class="chip" id="navZoomIn">放大</button>
+        <button class="chip" id="navZoomOut">缩小</button>
+        <label class="inline-check"><input type="checkbox" id="showTrades" checked> 显示买卖点</label>
+      </div>
+      <div id="chartLegend" class="legend"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>仓位状态</h2>
+        <span class="hint">有色块为持仓、空白为空仓，与净值曲线共享缩放区间</span>
+      </div>
+      <div id="volChart" class="chart-box"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>指标对比</h2>
+        <span class="hint" id="metricsScope"></span>
+      </div>
+      <div id="metricsTable"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>回撤曲线</h2></div>
+      <div id="ddChart" class="chart-box"></div>
+    </div>
+  </section>
+
+  <!-- ============ 参数优化 ============ -->
+  <section class="view" id="view-optimize">
+    <div class="card">
+      <div class="card-head">
+        <h2>参数网格扫描</h2>
+        <span class="hint">二维热力图：绿色为正夏普、红色为负夏普，越深表示绝对值越大。点击单元格查看该组参数</span>
+      </div>
+      <div class="run-picker">
+        <label>策略 <select id="optStrategy"></select></label>
+        <label>标的 <select id="optAsset"></select></label>
+        <label>起始 <input type="date" id="optStart" value="2022-01-01"></label>
+        <label>结束 <input type="date" id="optEnd" value=""></label>
+        <button class="primary" id="optRun">开始扫描</button>
+      </div>
+      <div class="date-hint" id="optDateHint"></div>
+      <div id="optStatus" class="hint"></div>
+      <div class="note-inline">
+        格内数字是夏普比率。<b>—</b> 表示该参数组合没有产生有效结果：
+        多数情况是<b>零交易</b>（入场条件太严，区间内一次都没触发），
+        少数是收益无波动导致夏普无定义。
+        这本身就是一个有意义的结论——说明该参数区间不可用，
+        可放宽搜索范围或换个参数再看。
+      </div>
+      <div id="optHeatmap" class="chart-box"></div>
+      <div id="optPick" class="inspect-detail"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>参数敏感性曲线</h2>
+        <span class="hint">固定其他参数，只变一个，看夏普与收益如何变化</span>
+      </div>
+      <div class="run-picker">
+        <label>参数 <select id="optOneDParam"></select></label>
+      </div>
+      <div id="optCurve" class="chart-box"></div>
+    </div>
+  </section>
+
+  <!-- ============ 稳健性 ============ -->
+  <section class="view" id="view-robustness">
+    <div class="card">
+      <div class="card-head">
+        <h2>Walk-forward 滚动优化</h2>
+        <span class="hint">每段用训练期选参、测试期验证，拼出完全样本外净值</span>
+      </div>
+      <div class="run-picker">
+        <label>策略 <select id="rbStrategy"></select></label>
+        <label>标的 <select id="rbAsset"></select></label>
+        <label>起始 <input type="date" id="rbStart" value="2022-01-01"></label>
+        <label>结束 <input type="date" id="rbEnd" value=""></label>
+        <label>蒙特卡洛次数 <input type="number" id="rbSims" value="400" min="100" max="1000" step="100"></label>
+        <button class="primary" id="rbRun">运行检验</button>
+      </div>
+      <div class="date-hint" id="rbDateHint"></div>
+      <div id="rbStatus" class="hint"></div>
+      <div class="note-inline">
+        三块检验各自回答一个问题：
+        <b>Walk-forward</b> 看「换一段时间还成立吗」，
+        <b>蒙特卡洛</b> 看「这次赚钱有多大程度靠运气」，
+        <b>分段表现</b> 看「在哪种行情下失灵」。
+        改动上面的次数或参数后点「运行检验」重算。
+      </div>
+      <div id="wfChart" class="chart-box"></div>
+      <div id="wfTable"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>蒙特卡洛 Bootstrap 检验</h2>
+        <span class="hint">有放回重采样日收益，看真实结果在分布中的位置</span>
+      </div>
+      <div id="mcChart" class="chart-box"></div>
+      <div id="mcStats" class="inspect-detail"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>分段表现</h2>
+        <span class="hint">每半年一段，看策略在不同行情下的超额收益</span>
+      </div>
+      <div id="regimeChart" class="chart-box"></div>
+      <div id="regimeTable"></div>
+    </div>
+  </section>
+
+  <!-- ============ 因子分析 ============ -->
+  <section class="view" id="view-factors">
+    <div class="card">
+      <div class="card-head">
+        <h2>因子有效性（时序 Rank IC）</h2>
+        <span class="hint">IC 为正表示因子值高时随后易涨；t 值绝对值越大越显著</span>
+      </div>
+      <div class="run-picker">
+        <label>标的 <select id="faAsset"></select></label>
+        <label>起始 <input type="date" id="faStart" value="2022-01-01"></label>
+        <label>结束 <input type="date" id="faEnd" value=""></label>
+        <label>IC 窗口 <input type="number" id="faWindow" value="120" min="60" max="250" step="10"></label>
+        <label>未来收益期 <input type="number" id="faForward" value="5" min="1" max="20" step="1"></label>
+        <button class="primary" id="faRun">分析</button>
+      </div>
+      <div class="date-hint" id="faDateHint"></div>
+      <div class="note-inline">
+        算出第一个 IC 需要攒够「IC 窗口 + 未来收益期」的历史，并叠上各因子的预热期，
+        因此<b>实际算出 IC 的起点会比起始日期晚</b>（约一年）。
+        状态行会报出真实的覆盖区间；想让分析更早开始，把起始日期提前即可。
+      </div>
+      <div id="faStatus" class="hint"></div>
+      <div id="icChart" class="chart-box"></div>
+      <div id="faTable"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>分层收益</h2>
+        <span class="hint" id="layScope">按因子值分组，看各组后续收益是否单调</span>
+      </div>
+      <div class="run-picker">
+        <label>因子 <select id="layFactor"></select></label>
+      </div>
+      <div id="layChart" class="chart-box"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>因子相关性矩阵</h2>
+        <span class="hint">|r| &gt; 0.8 的因子对高度冗余，同时使用不增加信息量</span>
+      </div>
+      <div id="corrChart" class="chart-box"></div>
+      <div id="corrNote" class="hint"></div>
+    </div>
+  </section>
+
+  <!-- ============ 多标的 ============ -->
+  <section class="view" id="view-multi">
+    <div class="card concept-card">
+      <div class="card-head">
+        <h2>先说明：这里为什么有 <span id="uniTitleN">6</span> 只标的</h2>
+        <span class="hint">资产池只有 <span id="uniPoolN">1</span> 只，其余 <span id="uniCheckN">5</span> 只是新增的跨资产检验样本</span>
+      </div>
+      <div class="concept-grid">
+        <div class="concept-box primary-box">
+          <div class="cb-tag">资产池 · <span id="uniPoolTagN">1</span> 只</div>
+          <div class="cb-name" id="uniPoolName">510300 沪深300ETF</div>
+          <div class="cb-desc">
+            这就是系统设定的 universe。
+            主策略的所有规则、参数、演算与回测结论都在这只标的上完成，
+            其余页面的结果全部来自它。
+          </div>
+        </div>
+        <div class="concept-arrow">+</div>
+        <div class="concept-box check-box">
+          <div class="cb-tag">稳健性检验 · <span id="uniCheckTagN">5</span> 只</div>
+          <div class="cb-name" id="uniCheckNames">中证500 / 上证50 / 创业板 / 证券 / 黄金</div>
+          <div class="cb-desc">
+            不在资产池内，仅为跨资产检验而加入。
+            用途只有一个：检验这套规则换到别的市场还成不成立。
+            它们不参与参数选择，只用来暴露策略的适用边界。
+          </div>
+        </div>
+      </div>
+      <div class="concept-note">
+        <b>为什么这样设计</b>：如果在 <span class="uni-n">6</span> 只标的上一起调参，就等于拿检验样本去拟合，
+        结果会虚高且无法证伪。所以主标的负责「做出来」，
+        另外 <span class="uni-check-n">5</span> 只只负责「验一验」——两者不能混用。
+        本页展示的正是「验一验」的结果，包括失败的案例。
+      </div>
+      <div id="uniDataNote" class="uni-data"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>跨资产稳健性检验</h2>
+        <span class="hint">同一套规则、同一区间、同一成本，逐一跑这 <span class="uni-n">6</span> 只，看结果差多少</span>
+      </div>
+      <div class="run-picker">
+        <label>策略 <select id="maStrategy"></select></label>
+        <label>起始 <input type="date" id="maStart" value="2022-01-01"></label>
+        <label>结束 <input type="date" id="maEnd" value=""></label>
+        <button class="primary" id="maRun">运行</button>
+      </div>
+      <div class="date-hint" id="maDateHint"></div>
+      <div id="maStatus" class="hint"></div>
+      <div id="maFresh" class="fresh-bar"></div>
+      <div id="maChart" class="chart-box"></div>
+      <div id="maTable"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>策略与基准超额</h2>
+        <span class="hint">正数为跑赢买入持有，负数为跑输</span>
+      </div>
+      <div id="maBar" class="chart-box"></div>
+    </div>
+  </section>
+
+  <!-- ============ 过程检查 ============ -->
+  <section class="view" id="view-inspect">
+    <div class="card">
+      <div class="card-head">
+        <h2>逐日决策检查</h2>
+        <span class="hint">选择某一天，查看当日因子值、信号与交易原因</span>
+      </div>
+      <div class="run-picker">
+        <label>运行 <select id="inspectRun"></select></label>
+        <label>日期 <select id="inspectDate"></select></label>
+        <div class="step-nav">
+          <button class="ghost" id="inspectPrev" title="上一交易日">‹ 上一日</button>
+          <button class="ghost" id="inspectNext" title="下一交易日">下一日 ›</button>
+          <button class="ghost" id="inspectTradePrev" title="跳到上一笔交易">‹ 上笔交易</button>
+          <button class="ghost" id="inspectTrade" title="跳到下一笔交易">下笔交易 ›</button>
+        </div>
+      </div>
+      <div id="inspectInfo" class="inspect-info"></div>
+      <div id="inspectDetail" class="inspect-detail"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>交易明细</h2>
+        <span class="hint">信号日收盘出信号，次一交易日开盘成交</span>
+      </div>
+      <div id="tradeTable"></div>
+    </div>
+  </section>
+
+  <!-- ============ 结果导出 ============ -->
+  <section class="view" id="view-export">
+    <div class="card">
+      <div class="card-head">
+        <h2>下载运行产物</h2>
+        <span class="hint" id="exportScope">每次运行包含配置、元数据与五个 CSV</span>
+      </div>
+      <div class="run-picker">
+        <label>运行 <select id="exportRun"></select></label>
+      </div>
+      <div id="exportInfo" class="inspect-info"></div>
+      <div id="exportList" class="export-list"></div>
+      <div id="exportSummary" class="trade-sum"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h2>config.json 内容</h2>
+        <span class="hint">这次回测实际读取的配置，可对照上方文件核对</span>
+      </div>
+      <pre id="configPre" class="code"></pre>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<!-- 通用对话框：删除确认、回收站都复用它 -->
+<div class="dlg-mask" id="dlgMask" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" id="dlgBox">
+    <div class="dlg-head">
+      <h3 id="dlgTitle"></h3>
+      <button class="dlg-x" id="dlgX" title="关闭">×</button>
+    </div>
+    <div class="dlg-body" id="dlgBody"></div>
+    <div class="dlg-foot">
+      <button class="ghost" id="dlgCancel">取消</button>
+      <button class="primary" id="dlgOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<script src="charts.js"></script>
+<script src="interpret_local.js"></script>
+<script src="interpret.js"></script>
+<script src="app.js"></script>
+<script src="analysis.js"></script>
+<script src="custom.js"></script>
+</body>
+</html>
