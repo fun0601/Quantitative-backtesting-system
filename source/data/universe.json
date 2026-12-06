@@ -1,0 +1,85 @@
+{
+  "source": "新浪财经 CN_MarketDataService.getKLineData（日K，前复权）",
+  "fetched_at": "2026-12-06 14:48:32",
+  "adjust": "qfq",
+  "asset_count": 6,
+  "common_range": {
+    "start": "2019-02-01",
+    "end": "2026-12-04"
+  },
+  "role_note": "本清单里只有 510300 属于 B 阶段定义的资产池，主策略的因子、规则、参数与回测结论全部基于它；其余标的的角色是 robustness_check，仅用于跨资产稳健性检验，不参与任何参数选择。",
+  "assets": [
+    {
+      "asset_id": "510300",
+      "name": "沪深300ETF",
+      "category": "宽基·大盘",
+      "role": "asset_pool",
+      "rows": 1900,
+      "first_date": "2019-02-01",
+      "last_date": "2026-12-04",
+      "first_close": 3.255,
+      "last_close": 4.08,
+      "file": "etf_510300.csv"
+    },
+    {
+      "asset_id": "510500",
+      "name": "中证500ETF",
+      "category": "宽基·中盘",
+      "role": "robustness_check",
+      "rows": 1900,
+      "first_date": "2019-02-01",
+      "last_date": "2026-12-04",
+      "first_close": 4.618,
+      "last_close": 6.445,
+      "file": "etf_510500.csv"
+    },
+    {
+      "asset_id": "510050",
+      "name": "上证50ETF",
+      "category": "宽基·蓝筹",
+      "role": "robustness_check",
+      "rows": 1900,
+      "first_date": "2019-02-01",
+      "last_date": "2026-12-04",
+      "first_close": 2.492,
+      "last_close": 2.891,
+      "file": "etf_510050.csv"
+    },
+    {
+      "asset_id": "159915",
+      "name": "创业板ETF",
+      "category": "宽基·成长",
+      "role": "robustness_check",
+      "rows": 1900,
+      "first_date": "2019-01-31",
+      "last_date": "2026-12-04",
+      "first_close": 1.178,
+      "last_close": 2.37,
+      "file": "etf_159915.csv"
+    },
+    {
+      "asset_id": "512880",
+      "name": "证券ETF",
+      "category": "行业·高波动",
+      "role": "robustness_check",
+      "rows": 1900,
+      "first_date": "2019-02-01",
+      "last_date": "2026-12-04",
+      "first_close": 0.794,
+      "last_close": 0.963,
+      "file": "etf_512880.csv"
+    },
+    {
+      "asset_id": "518880",
+      "name": "黄金ETF",
+      "category": "商品·低相关",
+      "role": "robustness_check",
+      "rows": 1900,
+      "first_date": "2019-02-01",
+      "last_date": "2026-12-04",
+      "first_close": 2.852,
+      "last_close": 7.428,
+      "file": "etf_518880.csv"
+    }
+  ]
+}

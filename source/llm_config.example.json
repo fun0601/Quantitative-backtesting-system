@@ -1,0 +1,16 @@
+{
+  "_说明": [
+    "把本文件改名为 llm_config.json 并填入 api_key 即可启用大模型解读。",
+    "更推荐用环境变量，这样密钥不会进入提交包：",
+    "  Windows PowerShell:  $env:LLM_API_KEY='sk-...'",
+    "  Windows CMD:         set LLM_API_KEY=sk-...",
+    "  macOS / Linux:       export LLM_API_KEY=sk-...",
+    "",
+    "支持任何 OpenAI 兼容接口（DeepSeek、通义千问、Kimi、智谱、OpenAI 等）。",
+    "留空 api_key 时，系统自动使用本地规则解读，功能不受影响。"
+  ],
+  "api_key": "",
+  "base_url": "https://api.deepseek.com/v1",
+  "model": "deepseek-chat",
+  "timeout": 60
+}

@@ -1,0 +1,62 @@
+{
+  "purpose": "historical_backtest",
+  "strategy_id": "g01_multi_trend",
+  "strategy_version": "2.0.0",
+  "factor_table_version": "v2",
+  "strategy": {},
+  "data": {
+    "path": "data/510300_daily_qfq.csv",
+    "dataset_id": "cn_etf_510300_qfq",
+    "data_version": "v1",
+    "data_type": "historical",
+    "asset_ids": [
+      "510300"
+    ],
+    "frequency": "daily",
+    "adjust": "qfq"
+  },
+  "period": {
+    "start": "2022-01-01",
+    "end": "2026-12-04"
+  },
+  "account": {
+    "initial_cash": 100000.0,
+    "initial_quantity": 0,
+    "currency": "CNY",
+    "lot_size": 1
+  },
+  "execution": {
+    "timezone": "+08:00",
+    "signal_time": "15:05:00",
+    "fill": "next_open",
+    "fill_time": "09:30:00"
+  },
+  "costs": {
+    "commission_rate": 0.0003,
+    "minimum_commission": 5.0,
+    "slippage_rate": 0.0005
+  },
+  "benchmark": {
+    "implementation": "buy_and_hold"
+  },
+  "metrics": {
+    "periods_per_year": 252,
+    "return_form": "simple",
+    "turnover_definition": "成交金额之和 / 平均权益 / 2（双边）",
+    "risk_free_rate": 0.0
+  },
+  "note": "由 Web 界面发起",
+  "run_id": "g01_multi_trend_historical_backtest_20261206_135034",
+  "factor_ids": [
+    "G01_ma_ratio",
+    "G01_roc_20",
+    "G01_adx_14"
+  ],
+  "resolved": {
+    "warmup_bars": 60,
+    "data_rows_used": 1252,
+    "eval_start": "2022-01-01",
+    "eval_end": "2026-12-04",
+    "data_sha256_16": "d5732a3201ec6810"
+  }
+}

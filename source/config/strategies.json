@@ -1,0 +1,47 @@
+{
+  "strategies": [
+    {
+      "strategy_id": "usr_strat1",
+      "name": "均线ADX双确认",
+      "description": "价格在均线上方且趋势强度足够时才持有",
+      "entry_logic": "all",
+      "exit_logic": "any",
+      "entry": [
+        {
+          "factor": "G01_ma_ratio",
+          "factor_name": "均线比值",
+          "op": "lt",
+          "value": 1.0
+        },
+        {
+          "factor": "G01_adx_14",
+          "factor_name": "平均趋向指数 ADX",
+          "op": "gt",
+          "value": 25.0
+        }
+      ],
+      "exit": [
+        {
+          "factor": "G01_ma_ratio",
+          "factor_name": "均线比值",
+          "op": "gte",
+          "value": 1.0
+        },
+        {
+          "factor": "G01_adx_14",
+          "factor_name": "平均趋向指数 ADX",
+          "op": "lte",
+          "value": 25.0
+        }
+      ],
+      "custom": true,
+      "version": "1.0.0",
+      "exit_auto": true,
+      "factor_ids": [
+        "G01_ma_ratio",
+        "G01_adx_14"
+      ]
+    }
+  ],
+  "schema_version": 1
+}

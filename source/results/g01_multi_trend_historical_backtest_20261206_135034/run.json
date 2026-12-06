@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0",
+  "run_id": "g01_multi_trend_historical_backtest_20261206_135034",
+  "purpose": "historical_backtest",
+  "data_type": "historical",
+  "strategy_id": "g01_multi_trend",
+  "strategy_version": "2.0.0",
+  "config_path": "config.json",
+  "dataset_id": "cn_etf_510300_qfq",
+  "data_version": "v1",
+  "universe_snapshot": [
+    "510300"
+  ],
+  "period": {
+    "start": "2022-01-01",
+    "end": "2026-12-04"
+  },
+  "split": {
+    "parameter_selection_period": "NA，规则与参数在 B 阶段预先固定",
+    "evaluation_period": "2022-01-01 ~ 2026-12-04"
+  },
+  "benchmark": "buy_and_hold",
+  "cost_model": "佣金 0.0300%（单笔最低 5.0 元）、滑点 0.0500% 计入成交价",
+  "execution": "T 日 15:05 出信号，T+1 交易日 09:30 按开盘价成交（时区 +08:00）",
+  "command": "python src/run.py --config <config.json>",
+  "code_version": "g01-backtest-2.0.0",
+  "environment": {
+    "python_or_runtime": "3.13.14",
+    "dependencies_file": "无第三方依赖（仅标准库）",
+    "operating_system": "Windows-11-10.0.26300-SP0"
+  },
+  "seed": "NA（策略确定性，无随机数）",
+  "status": "success",
+  "outputs": {
+    "metrics": "metrics.csv",
+    "equity": "equity.csv",
+    "positions": "positions.csv",
+    "trades": "trades.csv",
+    "signals": "signals.csv"
+  },
+  "note": "由 Web 界面发起"
+}
